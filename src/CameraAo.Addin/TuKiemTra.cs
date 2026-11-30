@@ -18,7 +18,7 @@ using CameraAo.Transport;
 namespace CameraAo.Addin
 {
     /// <summary>
-    /// Tu kiem tra trong RobotStudio (nut "Tu kiem tra" hoac tu chay khi bien moi truong CAMERAAO_TU_KIEM_TRA=1):
+    /// Tu kiem tra trong RobotStudio (tu chay khi bien moi truong CAMERAAO_TU_KIEM_TRA=1; tu v0.8 khong con nut tren ribbon):
     ///  1. Mo camera, phien moi, chup 2 anh
     ///  2. Xoay + zoom khung nhin chinh (View1) bang API, chup them 2 anh
     ///  3. 4 anh phai GIONG HET (hash) va dung W x H, JSON du truong, khong canh bao

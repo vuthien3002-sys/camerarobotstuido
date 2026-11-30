@@ -10,7 +10,7 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <PlatformTarget>x64</PlatformTarget>
-    <Version>0.7.0</Version>
+    <Version>0.8.0</Version>
   </PropertyGroup>
 
   <!-- Thu muc Bin cua RobotStudio. build.ps1 truyen vao bang -p:RSBin=...; neu khong thi thu cac cho cai mac dinh. -->
@@ -31,6 +31,7 @@
     <Reference Include="ABB.Robotics.RobotStudio.Environment"><HintPath>$(RSBin)\ABB.Robotics.RobotStudio.Environment.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="ABB.Robotics.RobotStudio.Stations"><HintPath>$(RSBin)\ABB.Robotics.RobotStudio.Stations.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="ABB.Robotics.RobotStudio.Stations.Forms"><HintPath>$(RSBin)\ABB.Robotics.RobotStudio.Stations.Forms.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="ABB.Robotics.Controllers.PC"><HintPath>$(RSBin)\ABB.Robotics.Controllers.PC.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 
   <ItemGroup>

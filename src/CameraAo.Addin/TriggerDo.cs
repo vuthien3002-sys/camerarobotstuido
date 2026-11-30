@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using ABB.Robotics.RobotStudio;
 using ABB.Robotics.RobotStudio.Stations;
@@ -14,7 +15,10 @@ namespace CameraAo.Addin
     ///   - Chup len 1 (suon len) -> chup 1 anh -> DaChup = 1   (chup loi: KHONG bat DaChup -> RAPID het gio, lo ra loi)
     ///   - Chup ve 0             -> DaChup = 0
     /// Tin hieu Station Logic chi truyen khi DANG MO PHONG. Smart Component luu cung station; handler thi
-    /// phai gan lai moi lan nap add-in / mo station (GanLai).
+    /// phai gan lai moi lan nap add-in / mo station.
+    /// TU KET NOI (v0.8, khong con nut): khi mo station va moi lan controller ao chay xong (Started, ke ca sau
+    /// warm restart), neu station chua co Smart Component / ket noi thi tu tao - CHI KHI controller co san
+    /// 2 tin hieu DO_Chup, DI_DaChup (de khong them gi vao station khong dung camera).
     /// </summary>
     internal static class TriggerDo
     {
@@ -57,6 +61,92 @@ namespace CameraAo.Addin
                 + ". Controller phai co san 2 tin hieu nay (nap file cfg + warm restart). Tin hieu chi truyen khi DANG MO PHONG.");
         }
 
+        /// <summary>Goi tren luong giao dien khi nap add-in: nho SynchronizationContext de xu ly su kien tu luong khac.</summary>
+        public static void KhoiTao() { _ui = SynchronizationContext.Current ?? _ui; }
+
+        /// <summary>
+        /// Tu dong noi trigger cho station dang mo:
+        ///  - da co Smart Component + 2 ket noi -> chi gan lai handler;
+        ///  - controller chua chay xong -> doi su kien SystemStateChanged roi thu lai;
+        ///  - controller da chay va co du 2 tin hieu -> tao Smart Component / ket noi con thieu (KetNoi);
+        ///  - controller thieu tin hieu -> chi bao 1 lan, khong them gi vao station.
+        /// </summary>
+        public static void TuKetNoi(Station st)
+        {
+            if (st == null) return;
+            var ch = LayCauHinh();
+            var vc = TimController(st, ch.Controller);
+            var sc = TimSmartComponent(st, ch.SmartComponent);
+            if (vc == null) { if (sc != null) GanLai(st); return; }
+            if (sc != null && CoKetNoi(st, vc, ch.DoRobot, sc, ch.TinHieuChup) && CoKetNoi(st, sc, ch.TinHieuXong, vc, ch.DiRobot))
+            {
+                GanLai(st);
+                return;
+            }
+            // Theo doi controller: lan dau chay xong, va moi lan khoi dong lai (vd sau khi nap file cfg tin hieu)
+            if (_dangTheoDoi.Add(vc)) vc.SystemStateChanged += KhiControllerDoiTrangThai;
+            if (vc.SystemState != SystemState.Started) return;
+
+            if (!ControllerCoTinHieu(vc, ch.DoRobot, ch.DiRobot, out string thieu))
+            {
+                string khoa = st.Name + "|" + vc.Name + "|" + thieu;
+                if (_daBaoThieu != khoa)
+                {
+                    _daBaoThieu = khoa;
+                    Log($"Trigger DO: controller {vc.Name} chua co tin hieu {thieu} -> chua tu noi trigger. "
+                        + "Nap file cfg co DO_Chup/DI_DaChup roi warm restart, plugin se tu noi.");
+                }
+                return;
+            }
+            KetNoi(st);
+        }
+
+        static readonly HashSet<VirtualController> _dangTheoDoi = new HashSet<VirtualController>();
+        static string _daBaoThieu;
+
+        static void KhiControllerDoiTrangThai(object sender, EventArgs e)
+        {
+            void Lam()
+            {
+                try
+                {
+                    if (sender is VirtualController vc && vc.SystemState == SystemState.Started)
+                        TuKetNoi(Station.ActiveStation);
+                }
+                catch (Exception ex) { Log("LOI tu noi trigger: " + ex.Message); }
+            }
+            if (_ui != null && SynchronizationContext.Current != _ui) _ui.Post(_ => Lam(), null);
+            else Lam();
+        }
+
+        /// <summary>Hoi controller ao (PC SDK) xem co du 2 tin hieu khong. thieu = ten tin hieu thieu.</summary>
+        static bool ControllerCoTinHieu(VirtualController vc, string doTen, string diTen, out string thieu)
+        {
+            try
+            {
+                using var c = ABB.Robotics.Controllers.Controller.Connect(Guid.Parse(vc.SystemId), ABB.Robotics.Controllers.ConnectionType.RobotStudio, false);
+                c.Logon(ABB.Robotics.Controllers.UserInfo.DefaultUser);
+                try
+                {
+                    var ds = new List<string>();
+                    foreach (var ten in new[] { doTen, diTen })
+                    {
+                        object s = null;
+                        try { s = c.IOSystem.GetSignal(ten); } catch { }
+                        if (s == null) ds.Add(ten);
+                    }
+                    thieu = string.Join(", ", ds);
+                    return ds.Count == 0;
+                }
+                finally { try { c.Logoff(); } catch { } }
+            }
+            catch (Exception ex)
+            {
+                thieu = "(khong doc duoc I/O cua controller: " + ex.Message + ")";
+                return false;
+            }
+        }
+
         /// <summary>Gan lai handler neu station da co Smart Component trigger (khong tao gi moi).</summary>
         public static void GanLai(Station st)
         {
@@ -70,7 +160,7 @@ namespace CameraAo.Addin
 
         public static string TrangThai()
         {
-            if (_sc == null) return "Trigger DO chua ket noi (bam 'Kết nối trigger').";
+            if (_sc == null) return "Trigger DO chua ket noi (plugin tu noi khi controller ao chay xong va co san DO_Chup/DI_DaChup).";
             var ch = LayCauHinh();
             return $"Trigger DO: {_sc.Name}, {ch.TinHieuChup}={GiaTri(_sc, ch.TinHieuChup)}, {ch.TinHieuXong}={GiaTri(_sc, ch.TinHieuXong)}; "
                  + $"so xung nhan = {SoXung}, so anh chup do DO = {SoAnh}.";

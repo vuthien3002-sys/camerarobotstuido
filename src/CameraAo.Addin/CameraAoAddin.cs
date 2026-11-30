@@ -45,12 +45,13 @@ namespace CameraAo.Addin
                 TriggerDo.ChupAnh = ChupAnh;
                 TriggerDo.Log = Log;
                 TriggerDo.LayCauHinh = () => _ch.Trigger;
+                TriggerDo.KhoiTao();
                 NapCauHinh();
                 TaoRibbon();
-                // Smart Component trigger luu cung station, handler thi khong -> gan lai khi mo/doi station
-                Project.ActiveProjectChanged += (s, e) => { try { TriggerDo.GanLai(Station.ActiveStation); } catch { } };
-                try { TriggerDo.GanLai(Station.ActiveStation); } catch { }
-                Log("Da nap add-in Camera ao v0.7. " + MoTaCauHinh());
+                // Trigger DO tu noi (khong con nut): khi mo/doi station va khi controller ao chay xong
+                Project.ActiveProjectChanged += (s, e) => { try { TriggerDo.TuKetNoi(Station.ActiveStation); } catch (Exception ex) { Log("LOI tu noi trigger: " + ex.Message); } };
+                try { TriggerDo.TuKetNoi(Station.ActiveStation); } catch (Exception ex) { Log("LOI tu noi trigger: " + ex.Message); }
+                Log("Da nap add-in Camera ao v0.8. " + MoTaCauHinh());
                 TuKiemTra.HenGioNeuCan(ChayTuKiemTra, Log);
             }
             catch (Exception ex)
@@ -74,16 +75,12 @@ namespace CameraAo.Addin
             var nhomCh = new RibbonGroup("CameraAo.NhomCauHinh", "Cấu hình");
             ThemNut(nhomCh, "CameraAo.NapLai", "Nạp lại cấu hình", () => { NapCauHinh(); Log("Da nap lai. " + MoTaCauHinh()); _ve.Xoa(); if (_bo.DaMo) MoCamera(); });
             ThemNut(nhomCh, "CameraAo.LayTuFrame", "Lấy vị trí từ frame", LayViTriTuFrame);
-            ThemNut(nhomCh, "CameraAo.ThongTin", "Thông tin", ThongTin);
-            ThemNut(nhomCh, "CameraAo.TuKiemTra", "Tự kiểm tra", ChayTuKiemTra);
-
-            var nhomTg = new RibbonGroup("CameraAo.NhomTrigger", "Trigger DO");
-            ThemNut(nhomTg, "CameraAo.KetNoiTrigger", "Kết nối trigger", () => TriggerDo.KetNoi(Station.ActiveStation));
-            ThemNut(nhomTg, "CameraAo.TrangThaiTrigger", "Trạng thái trigger", () => Log(TriggerDo.TrangThai()));
+            ThemNut(nhomCh, "CameraAo.ThongTin", "Thông tin", ThongTin);   // in ca trang thai trigger DO
+            // Tu kiem tra: khong con nut, van chay duoc bang bien moi truong CAMERAAO_TU_KIEM_TRA=1 (TuKiemTra.cs)
+            // Trigger DO: khong con nut, plugin tu noi (TriggerDo.TuKetNoi)
 
             tab.Groups.Add(nhomCam);
             tab.Groups.Add(nhomCh);
-            tab.Groups.Add(nhomTg);
             UIEnvironment.RibbonTabs.Add(tab);
         }
 
@@ -105,7 +102,7 @@ namespace CameraAo.Addin
             var st = Station.ActiveStation;
             if (st == null) { Log("Hay mo station truoc."); return; }
             _bo.MoCuaSo(st, TieuDe());
-            TriggerDo.GanLai(st);
+            TriggerDo.TuKetNoi(st);
             var cam = LayTuTheCamera();
             if (!cam.HasValue) { Log("Da mo cua so camera nhung chua lay duoc tu the (task dang chon khong co robot?)"); return; }
             var (tuThat, vaoThat, fovThat) = _bo.GocNhinThucTe();
@@ -258,7 +255,8 @@ namespace CameraAo.Addin
                 TenAnh = tenGoc + ".png",
                 Camera = _ch.Ten,
                 ThoiGian = DateTime.Now,
-                ThoiGianMoPhongS = DangMoPhong() ? Simulator.CurrentTime : (double?)null,
+                // Simulator.CurrentTime tinh bang MILI GIAY (kiem chung: 20 anh trong 8.6 s thuc, gia tri tang 4176) -> doi ra giay
+                ThoiGianMoPhongS = DangMoPhong() ? Simulator.CurrentTime / 1000.0 : (double?)null,
                 NguonTrigger = nguon,
                 Rong = kt.Width,
                 Cao = kt.Height,

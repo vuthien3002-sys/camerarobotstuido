@@ -15,8 +15,10 @@ Chỉ build/test: `.\build.ps1 -KhongCai` · Chỉ unit test: `dotnet test tests
 
 ## Trigger bằng DO từ RAPID
 1. Controller ảo cần 2 tín hiệu `DO_Chup` (DO) và `DI_DaChup` (DI) — *Controller → Configuration → Load Parameters* (hoặc *Add Signals*), rồi warm restart.
-2. Tab **Camera ảo → Kết nối trigger**: tự tạo Smart Component `CameraAo_CAM1` (vào `Chup`, ra `DaChup`) và Station Logic
-   `Controller1.DO_Chup → Chup`, `DaChup → Controller1.DI_DaChup` (tên đổi được trong mục `trigger` của cấu hình).
+2. **Không cần bấm gì:** khi mở station và mỗi lần controller ảo chạy xong (kể cả sau warm restart), plugin tự kiểm tra
+   controller có đủ 2 tín hiệu trên chưa; có thì tự tạo Smart Component `CameraAo_CAM1` (vào `Chup`, ra `DaChup`) và Station Logic
+   `Controller1.DO_Chup → Chup`, `DaChup → Controller1.DI_DaChup` (tên đổi được trong mục `trigger` của cấu hình). Lưu station để giữ lại.
+   Controller thiếu tín hiệu thì plugin chỉ báo trong Output, không thêm gì vào station.
 3. RAPID bắt tay 2 chiều ở mỗi tư thế:
    ```
    MoveL p, v200, fine, tool0;
@@ -24,7 +26,7 @@ Chỉ build/test: `.\build.ps1 -KhongCai` · Chỉ unit test: `dotnet test tests
    SetDO DO_Chup, 0;  WaitDI DI_DaChup, 0;
    ```
 4. Chạy bằng **Simulation → Play** (Station Logic chỉ truyền tín hiệu khi đang mô phỏng). Ảnh có `"nguon_trigger": "DO"`.
-   Nút **Trạng thái trigger** in số xung / số ảnh.
+   Nút **Thông tin** in trạng thái trigger (số xung / số ảnh).
 
 ## Nhận ảnh từ bên ngoài
 ```powershell
