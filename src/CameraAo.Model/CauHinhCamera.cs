@@ -40,7 +40,7 @@ namespace CameraAo.Model
             [JsonPropertyName("dist")] public double[] Dist { get; set; } = new double[5];
         }
 
-        /// <summary>Tu the camera so voi mat bich robot (eye-in-hand). mm va do, R = Rz*Ry*Rx.</summary>
+        /// <summary>Tu the camera so voi TCP cua tool dang chon trong RobotStudio (khong co tool / tool0 -> mat bich). mm va do, R = Rz*Ry*Rx.</summary>
         public sealed class ViTriGan
         {
             [JsonPropertyName("x_mm")] public double XMm { get; set; }

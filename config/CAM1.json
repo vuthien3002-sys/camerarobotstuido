@@ -19,14 +19,14 @@
     ]
   },
   "flange_to_camera": {
-    "x_mm": 0,
+    "x_mm": -0,
     "y_mm": 0,
     "z_mm": 0,
     "rx_deg": -0,
-    "ry_deg": 0,
+    "ry_deg": -0,
     "rz_deg": 0
   },
-  "thu_muc_anh": "../anh",
+  "thu_muc_anh": "D:/anhbaocao/plugin",
   "gui_ra": {
     "file_ghi_xong": true,
     "tcp_bat": true,

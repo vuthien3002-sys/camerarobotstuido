@@ -11,7 +11,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
-using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using ABB.Robotics.Math;
 using ABB.Robotics.RobotStudio;
@@ -74,7 +73,6 @@ namespace CameraAo.Addin
 
             var nhomCh = new RibbonGroup("CameraAo.NhomCauHinh", "Cấu hình");
             ThemNut(nhomCh, "CameraAo.NapLai", "Nạp lại cấu hình", () => { NapCauHinh(); Log("Da nap lai. " + MoTaCauHinh()); _ve.Xoa(); if (_bo.DaMo) MoCamera(); });
-            ThemNut(nhomCh, "CameraAo.LayTuFrame", "Lấy vị trí từ frame", LayViTriTuFrame);
             ThemNut(nhomCh, "CameraAo.ThongTin", "Thông tin", ThongTin);   // in ca trang thai trigger DO
             // Tu kiem tra: khong con nut, van chay duoc bang bien moi truong CAMERAAO_TU_KIEM_TRA=1 (TuKiemTra.cs)
             // Trigger DO: khong con nut, plugin tu noi (TriggerDo.TuKetNoi)
@@ -105,6 +103,7 @@ namespace CameraAo.Addin
             TriggerDo.TuKetNoi(st);
             var cam = LayTuTheCamera();
             if (!cam.HasValue) { Log("Da mo cua so camera nhung chua lay duoc tu the (task dang chon khong co robot?)"); return; }
+            Log(MoTaGocGan());
             var (tuThat, vaoThat, fovThat) = _bo.GocNhinThucTe();
             Log(string.Create(CultureInfo.InvariantCulture,
                 $"Da mo cua so camera. Camera can dat tai {cam.Value.T} mm, nhin theo {cam.Value.TrucZ}. Khung nhin thuc te: mat {tuThat} mm, huong {(vaoThat - tuThat).Normalized()}, FOV ngang {fovThat:F2} do."));
@@ -160,67 +159,58 @@ namespace CameraAo.Addin
             var (vr, vc) = _mh.VungNhinMm(300);
             var f = _ch.FlangeToCamera;
             return string.Create(CultureInfo.InvariantCulture,
-                $"Camera '{_ch.Ten}' ({_ch.MoTa}): {_mh.Rong}x{_mh.Cao} px, fx={_mh.Fx} fy={_mh.Fy} cx={_mh.Cx} cy={_mh.Cy}, FOV {_mh.FovNgangDo:F2} x {_mh.FovDocDo:F2} do, vung nhin o 300 mm = {vr:F0} x {vc:F0} mm. Gan so voi mat bich: ({f.XMm}, {f.YMm}, {f.ZMm}) mm, ({f.RxDo}, {f.RyDo}, {f.RzDo}) do. File: {_ch.DuongDanFile}");
+                $"Camera '{_ch.Ten}' ({_ch.MoTa}): {_mh.Rong}x{_mh.Cao} px, fx={_mh.Fx} fy={_mh.Fy} cx={_mh.Cx} cy={_mh.Cy}, FOV {_mh.FovNgangDo:F2} x {_mh.FovDocDo:F2} do, vung nhin o 300 mm = {vr:F0} x {vc:F0} mm. Gan so voi TCP tool dang chon (khong co -> tool0): ({f.XMm}, {f.YMm}, {f.ZMm}) mm, ({f.RxDo}, {f.RyDo}, {f.RzDo}) do. File: {_ch.DuongDanFile}");
         }
 
         static void ThongTin()
         {
             Log(MoTaCauHinh());
             Log("Thu muc anh: " + _ch.ThuMucAnhTuyetDoi() + (_thuMucPhien != null ? " | phien hien tai: " + _thuMucPhien + ", da chup " + _chiSo + " anh" : ""));
+            Log(MoTaGocGan());
             var cam = LayTuTheCamera();
             if (cam.HasValue) Log("Camera hien tai: vi tri " + cam.Value.T + " mm, huong nhin " + cam.Value.TrucZ);
             Log(TriggerDo.TrangThai());
-        }
-
-        /// <summary>
-        /// Doc vi tri frame cung ten camera (vd "CAM1") so voi mat bich robot va GHI vao file cau hinh.
-        /// Dung de chon vi tri gan bang cong cu RobotStudio (Set Position / Move / Rotate) roi luu lai thanh so.
-        /// </summary>
-        static void LayViTriTuFrame()
-        {
-            var st = Station.ActiveStation;
-            var robot = st?.ActiveTask?.Mechanism;
-            if (robot == null) { Log("Chua co station/robot."); return; }
-            Frame fr = null;
-            foreach (var o in st.GetAllObjects())
-                if (o is Frame f && string.Equals(f.Name, _ch.Ten, StringComparison.OrdinalIgnoreCase)) fr = f;
-            if (fr == null) { Log("Khong co frame ten '" + _ch.Ten + "'. Tao frame (Home > Frame), dat ten '" + _ch.Ten + "', dat vao vi tri camera roi bam lai."); return; }
-            if (string.IsNullOrEmpty(_ch.DuongDanFile) || !File.Exists(_ch.DuongDanFile)) { Log("Khong co file cau hinh de ghi."); return; }
-
-            TuThe matBich = ChuyenDoiRs.TuMatrix4(robot.GetFlange(0).GlobalMatrix);
-            TuThe frame = ChuyenDoiRs.TuMatrix4(fr.Transform.GlobalMatrix);
-            TuThe rel = matBich.NghichDao().Nhan(frame);
-            var (rx, ry, rz) = rel.GocDo();
-
-            var goc = JsonNode.Parse(File.ReadAllText(_ch.DuongDanFile)).AsObject();
-            var o2 = new JsonObject
-            {
-                ["x_mm"] = Math.Round(rel.T.X, 3), ["y_mm"] = Math.Round(rel.T.Y, 3), ["z_mm"] = Math.Round(rel.T.Z, 3),
-                ["rx_deg"] = Math.Round(rx, 4), ["ry_deg"] = Math.Round(ry, 4), ["rz_deg"] = Math.Round(rz, 4),
-            };
-            goc["flange_to_camera"] = o2;
-            File.Copy(_ch.DuongDanFile, _ch.DuongDanFile + ".bak", true);
-            File.WriteAllText(_ch.DuongDanFile, goc.ToJsonString(new System.Text.Json.JsonSerializerOptions
-            {
-                WriteIndented = true,
-                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,   // giu nguyen dau '+' trong mo_ta
-            }));
-            NapCauHinh();
-            _ve.Xoa();
-            Log("Da ghi vi tri frame '" + fr.Name + "' vao cau hinh (ban cu: .bak). " + MoTaCauHinh());
         }
 
         // =====================================================================
         // DIEU PHOI: tinh tu the -> chup -> metadata -> ghi -> gui
         // =====================================================================
 
-        /// <summary>Tu the camera trong world (mm) = mat bich * flange_to_camera (tu cau hinh).</summary>
+        /// <summary>
+        /// Goc gan camera trong world (mm): TCP cua tool dang chon (Home > Tool, vd MyTool);
+        /// khong co tool hoac dang chon tool0 -> mat bich (tool0). Tra ve null neu task khong co robot.
+        /// </summary>
+        static (TuThe goc, string ten)? LayGocGan()
+        {
+            var task = Station.ActiveStation?.ActiveTask;
+            var robot = task?.Mechanism;
+            if (robot == null) return null;
+            RsToolData tool = null;
+            try { tool = task.ActiveTool; } catch { }
+            if (tool != null && !string.Equals(tool.Name, "tool0", StringComparison.OrdinalIgnoreCase))
+                return (ChuyenDoiRs.TuMatrix4(tool.Frame.GlobalMatrix), tool.Name);
+            return (ChuyenDoiRs.TuMatrix4(robot.GetFlange(0).GlobalMatrix), "tool0");
+        }
+
+        /// <summary>Tu the camera trong world (mm) = goc gan (TCP tool dang chon, hoac tool0) * flange_to_camera (tu cau hinh).</summary>
         static TuThe? LayTuTheCamera()
         {
-            var robot = Station.ActiveStation?.ActiveTask?.Mechanism;
-            if (robot == null) return null;
-            TuThe matBich = ChuyenDoiRs.TuMatrix4(robot.GetFlange(0).GlobalMatrix);
-            return matBich.Nhan(_ch.TuTheFlangeToCamera());
+            var g = LayGocGan();
+            if (!g.HasValue) return null;
+            return g.Value.goc.Nhan(_ch.TuTheFlangeToCamera());
+        }
+
+        /// <summary>Mo ta goc gan dang dung; voi tool khac tool0 in them TCP so voi mat bich de doi chieu voi tooldata.</summary>
+        static string MoTaGocGan()
+        {
+            var g = LayGocGan();
+            if (!g.HasValue) return "Goc gan camera: chua co robot.";
+            if (g.Value.ten == "tool0") return "Goc gan camera: tool0 (mat bich).";
+            var robot = Station.ActiveStation.ActiveTask.Mechanism;
+            TuThe tcp = ChuyenDoiRs.TuMatrix4(robot.GetFlange(0).GlobalMatrix).NghichDao().Nhan(g.Value.goc);
+            var (rx, ry, rz) = tcp.GocDo();
+            return string.Create(CultureInfo.InvariantCulture,
+                $"Goc gan camera: TCP cua '{g.Value.ten}', so voi tool0 = ({tcp.T.X:F2}, {tcp.T.Y:F2}, {tcp.T.Z:F2}) mm, ({rx:F2}, {ry:F2}, {rz:F2}) do (phai khop tframe cua tooldata).");
         }
 
         static void PhienMoi()
@@ -269,6 +259,8 @@ namespace CameraAo.Addin
             if (robot != null)
             {
                 md.MatBichTrongWorld = ChuyenDoiRs.TuMatrix4(robot.GetFlange(0).GlobalMatrix);
+                // Camera co the gan theo TCP cua tool dang chon -> ghi flange_to_camera THUC (mat bich -> camera)
+                md.FlangeToCamera = md.MatBichTrongWorld.Value.NghichDao().Nhan(cam);
                 md.Robot = robot.Name;
                 var q = robot.GetJointValues();
                 md.GocKhopDo = Array.ConvertAll(q, r => r * 180 / Math.PI);

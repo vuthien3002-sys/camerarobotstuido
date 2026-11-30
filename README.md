@@ -1,6 +1,6 @@
 # Camera ảo – add-in RobotStudio 2026
 
-Camera mô phỏng eye-in-hand: đọc thông số từ `config/CAM1.json` (W×H, fx, fy, cx, cy, vị trí so với mặt bích),
+Camera mô phỏng eye-in-hand: đọc thông số từ `config/CAM1.json` (W×H, fx, fy, cx, cy, vị trí so với TCP của tool đang chọn, không có thì mặt bích tool0),
 chụp ảnh đúng W×H từ góc nhìn camera, lưu PNG + JSON, gửi ra ngoài (thư mục + file `.done`, TCP có ACK).
 
 ## Build + cài (một lệnh)
